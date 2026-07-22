@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neck Stretcher — stretch a neck</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/static/logo.png">
+<link rel="icon" type="image/png" href="/static/logo.png">
+<style>
+  :root{
+    --bg:        #120B22;
+    --panel:     #1C1333;
+    --panel-2:   #241A40;
+    --pink:      #FF3D8A;
+    --yellow:    #FFC93C;
+    --mint:      #38E4AE;
+    --text:      #F3EEFF;
+    --muted:     #A79BC7;
+    --line:      #382958;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:
+      radial-gradient(circle at 15% 0%, #2A1B4A 0%, transparent 45%),
+      radial-gradient(circle at 90% 10%, #201138 0%, transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none;
+  }
+  .app{
+    max-width:520px;
+    margin:0 auto;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    padding:18px 16px 28px;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:14px;
+  }
+  .wordmark{
+    font-family:"Arial Black", Arial, sans-serif;
+    font-weight:900;
+    font-size:26px;
+    letter-spacing:-0.5px;
+    text-transform:uppercase;
+    background:linear-gradient(90deg, var(--pink), var(--yellow));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .wordmark small{
+    display:block;
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+    font-size:10.5px;
+    letter-spacing:1.5px;
+    font-weight:600;
+    color:var(--muted);
+    text-transform:uppercase;
+    -webkit-text-fill-color:var(--muted);
+  }
+  .stretch-badge{
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+    font-size:13px;
+    font-weight:700;
+    color:var(--bg);
+    background:var(--mint);
+    padding:6px 10px;
+    border-radius:999px;
+    letter-spacing:0.3px;
+    opacity:0;
+    transform:scale(0.85);
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  .stretch-badge.show{opacity:1; transform:scale(1);}
+
+  /* ---------- stage ---------- */
+  .stage{
+    position:relative;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    border-radius:22px;
+    background:var(--panel);
+    border:1.5px dashed var(--line);
+    overflow:hidden;
+    min-height:340px;
+    transition:border-color .2s ease;
+  }
+  .stage.calibrating{ border-color: var(--pink); }
+  .stage.warping{ border-color: var(--mint); border-style:solid; }
+
+  #dropZone{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    padding:40px 24px;
+    text-align:center;
+    cursor:pointer;
+  }
+  .upload-glyph{
+    width:64px; height:64px;
+    border-radius:50%;
+    background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+  }
+  .upload-glyph svg{ width:26px; height:26px; }
+  #dropZone h2{
+    margin:0;
+    font-size:19px;
+    font-weight:800;
+    letter-spacing:-0.2px;
+  }
+  #dropZone p{
+    margin:0;
+    font-size:13.5px;
+    color:var(--muted);
+    max-width:280px;
+    line-height:1.5;
+  }
+
+  .canvas-wrap{
+    position:relative;
+    width:100%;
+    line-height:0;
+    touch-action:none;
+    display:none;
+  }
+  canvas#work{
+    width:100%;
+    height:auto;
+    display:block;
+    touch-action:none;
+  }
+
+  /* calibration guide overlay */
+  svg#guideSvg{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:none;
+  }
+  svg#guideSvg .gline{
+    stroke-width:3;
+    stroke-dasharray:10 7;
+    fill:none;
+    pointer-events:none;
+    vector-effect:non-scaling-stroke;
+  }
+  svg#guideSvg .gline.top{ stroke:var(--pink); }
+  svg#guideSvg .gline.bottom{ stroke:var(--yellow); }
+  svg#guideSvg .ghandle{
+    r:8;
+    stroke:var(--bg);
+    stroke-width:3;
+    cursor:grab;
+    vector-effect:non-scaling-stroke;
+  }
+  svg#guideSvg .ghandle.top{ fill:var(--pink); }
+  svg#guideSvg .ghandle.bottom{ fill:var(--yellow); }
+  .guide-label{
+    position:absolute;
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    padding:2px 6px;
+    border-radius:5px;
+    background:rgba(18,11,34,0.85);
+    white-space:nowrap;
+    pointer-events:none;
+  }
+  .guide-label.top{ color:var(--pink); }
+  .guide-label.bottom{ color:var(--yellow); }
+
+  /* ---------- background control ---------- */
+  .bg-control{
+    margin-top:12px;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+  }
+  .bg-btn{
+    border:1.5px dashed var(--line);
+    background:transparent;
+    color:var(--muted);
+    font-size:12.5px;
+    font-weight:700;
+    padding:9px 14px;
+    border-radius:12px;
+    cursor:pointer;
+    transition:border-color .15s ease, color .15s ease;
+  }
+  .bg-btn:active{ transform:scale(0.97); }
+  .bg-btn.has-bg{
+    border-style:solid;
+    border-color:var(--mint);
+    color:var(--mint);
+  }
+  .bg-preview{
+    display:none;
+    align-items:center;
+    gap:8px;
+    background:var(--panel-2);
+    border:1.5px solid var(--line);
+    border-radius:12px;
+    padding:5px 6px 5px 5px;
+  }
+  .bg-preview img{
+    width:30px; height:30px;
+    object-fit:cover;
+    border-radius:8px;
+    display:block;
+  }
+  .bg-preview span{
+    font-size:12px;
+    color:var(--muted);
+    font-weight:600;
+  }
+  .bg-remove-btn{
+    width:22px; height:22px;
+    border-radius:50%;
+    border:none;
+    background:var(--line);
+    color:var(--text);
+    font-size:12px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .bg-remove-btn:active{ transform:scale(0.9); }
+
+  /* ---------- instruction / controls ---------- */
+  .instructions{
+    margin-top:14px;
+    font-size:13.5px;
+    color:var(--muted);
+    text-align:center;
+    line-height:1.5;
+    min-height:36px;
+  }
+  .instructions b{ color:var(--text); }
+
+  .primary-btn{
+    margin-top:14px;
+    width:100%;
+    border:none;
+    border-radius:16px;
+    padding:15px 18px;
+    font-size:16px;
+    font-weight:800;
+    letter-spacing:-0.2px;
+    color:var(--bg);
+    background:linear-gradient(90deg, var(--mint), #6DEFC4);
+    cursor:pointer;
+    display:none;
+  }
+  .primary-btn:active{ transform:scale(0.98); }
+
+  .toolbar{
+    margin-top:12px;
+    display:none;
+    gap:8px;
+  }
+  .toolbar button{
+    flex:1;
+    border:1.5px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    font-size:12.5px;
+    font-weight:700;
+    padding:11px 6px;
+    border-radius:13px;
+    cursor:pointer;
+  }
+  .toolbar button:active{ transform:scale(0.97); }
+  .toolbar button.download{
+    background:var(--pink);
+    border-color:var(--pink);
+    color:#fff;
+  }
+
+  input[type=file]{ display:none; }
+
+  footer{
+    margin-top:16px;
+    text-align:center;
+    font-size:11px;
+    color:#5C4F80;
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing:0.3px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="wordmark">Neck Stretcher<small>drag-to-stretch photo lab</small></div>
+    <div class="stretch-badge" id="stretchBadge">100%</div>
+  </header>
+
+  <div class="stage" id="stage">
+    <div id="dropZone">
+      <div class="upload-glyph">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#FFC93C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4M12 4l-4 4M12 4l4 4"/>
+          <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+      </div>
+      <h2>Upload a photo</h2>
+      <p>Pick a photo with a clear head and shoulders. You'll mark the neck, then drag the head to stretch it.</p>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="work"></canvas>
+      <svg id="guideSvg" preserveAspectRatio="none">
+        <line id="lineTop" class="gline top"/>
+        <line id="lineBottom" class="gline bottom"/>
+        <circle id="hTopL" class="ghandle top" data-h="topLeft"/>
+        <circle id="hTopR" class="ghandle top" data-h="topRight"/>
+        <circle id="hBotL" class="ghandle bottom" data-h="bottomLeft"/>
+        <circle id="hBotR" class="ghandle bottom" data-h="bottomRight"/>
+      </svg>
+      <div class="guide-label top" id="labelTop">Neck top</div>
+      <div class="guide-label bottom" id="labelBottom">Neck base</div>
+    </div>
+  </div>
+
+  <div class="bg-control" id="bgControl">
+    <button class="bg-btn" id="bgAddBtn">+ Add background image</button>
+    <div class="bg-preview" id="bgPreview">
+      <img id="bgThumb" alt="Background preview">
+      <span>Background set</span>
+      <button class="bg-remove-btn" id="bgRemoveBtn" title="Remove background">✕</button>
+    </div>
+  </div>
+
+  <div class="instructions" id="instructions">Choose a photo to begin.</div>
+
+  <button class="primary-btn" id="primaryBtn">Start stretching →</button>
+
+  <div class="toolbar" id="toolbar">
+    <button id="btnReset">Reset</button>
+    <button id="btnRecalibrate">Adjust lines</button>
+    <button id="btnNew">New photo</button>
+    <button id="btnDownload" class="download">Save image</button>
+  </div>
+
+  <input type="file" id="fileInput" accept="image/*">
+  <input type="file" id="bgFileInput" accept="image/*">
+  <footer>your photo never leaves this device</footer>
+</div>
+
+<script>
+(function(){
+  const dropZone       = document.getElementById('dropZone');
+  const fileInput      = document.getElementById('fileInput');
+  const stage          = document.getElementById('stage');
+  const canvasWrap     = document.getElementById('canvasWrap');
+  const canvas         = document.getElementById('work');
+  const ctx            = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  const guideSvg       = document.getElementById('guideSvg');
+  const lineTop        = document.getElementById('lineTop');
+  const lineBottom     = document.getElementById('lineBottom');
+  const hTopL          = document.getElementById('hTopL');
+  const hTopR          = document.getElementById('hTopR');
+  const hBotL          = document.getElementById('hBotL');
+  const hBotR          = document.getElementById('hBotR');
+  const labelTop       = document.getElementById('labelTop');
+  const labelBottom    = document.getElementById('labelBottom');
+  const instructions   = document.getElementById('instructions');
+  const primaryBtn     = document.getElementById('primaryBtn');
+  const toolbar        = document.getElementById('toolbar');
+  const stretchBadge   = document.getElementById('stretchBadge');
+  const btnReset        = document.getElementById('btnReset');
+  const btnRecalibrate  = document.getElementById('btnRecalibrate');
+  const btnNew           = document.getElementById('btnNew');
+  const btnDownload     = document.getElementById('btnDownload');
+  const bgControl       = document.getElementById('bgControl');
+  const bgAddBtn        = document.getElementById('bgAddBtn');
+  const bgFileInput     = document.getElementById('bgFileInput');
+  const bgPreview       = document.getElementById('bgPreview');
+  const bgThumb         = document.getElementById('bgThumb');
+  const bgRemoveBtn     = document.getElementById('bgRemoveBtn');
+
+  const MAX_DIM = 1100; // working resolution cap for smooth dragging
+
+  let srcCanvas = null;   // pristine, untouched pixel source
+  let W = 0, H = 0;
+  let mode = 'empty';       // empty | calibrate | warp
+
+  // optional backdrop shown behind the subject — handy when the uploaded
+  // photo is a transparent-background PNG
+  let bgImage = null;
+
+  // each guide line is defined by independent left/right endpoints,
+  // so it can be tilted to follow the real angle of the neck in the photo
+  let topLeftY = 0, topRightY = 0;
+  let bottomLeftY = 0, bottomRightY = 0;
+
+  let offsetX = 0, offsetY = 0;   // current head displacement (canvas px)
+  let baseNeckHeight = 1;
+
+  // ---------- mesh renderer ----------
+
+  const MESH_X = 80;
+  const MESH_Y = 120;
+
+  let meshVertices = [];
+  let meshTriangles = [];
+
+  // ---------- upload ----------
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) loadImage(file);
+  });
+
+  function lerp(a,b,t){
+      return a + (b-a)*t;
+  }
+
+  function smooth(t){
+      return t*t*(3-2*t);
+  }
+
+  function clamp(v,a,b){
+      return Math.max(a,Math.min(b,v));
+  }
+
+  function neckTop(x){
+
+      const t=x/W;
+
+      return lerp(
+          topLeftY,
+          topRightY,
+          t
+      );
+
+  }
+
+  function neckBottom(x){
+
+      const t=x/W;
+
+      return lerp(
+          bottomLeftY,
+          bottomRightY,
+          t
+      );
+
+  }
+
+  function deformPoint(x,y){
+
+      const top=neckTop(x);
+
+      const bottom=neckBottom(x);
+
+      if(y>bottom){
+
+          return {
+              x,
+              y
+          };
+
+      }
+
+      if(y<top){
+
+          return{
+
+              x:x+offsetX,
+              y:y+offsetY
+
+          };
+
+      }
+
+      const h=bottom-top;
+
+      let u=(y-top)/h;
+
+      u=clamp(u,0,1);
+
+      const w=1-smooth(u);
+
+      return{
+
+          x:x+offsetX*w,
+
+          y:y+offsetY*w
+
+      };
+
+  }
+
+  function buildMesh(){
+
+      meshVertices=[];
+
+      meshTriangles=[];
+
+      for(let j=0;j<=MESH_Y;j++){
+
+          for(let i=0;i<=MESH_X;i++){
+
+              meshVertices.push({
+
+                  x:W*i/MESH_X,
+
+                  y:H*j/MESH_Y
+
+              });
+
+          }
+
+      }
+
+      for(let j=0;j<MESH_Y;j++){
+
+          for(let i=0;i<MESH_X;i++){
+
+              const a=j*(MESH_X+1)+i;
+
+              const b=a+1;
+
+              const c=a+MESH_X+1;
+
+              const d=c+1;
+
+              meshTriangles.push([a,b,d]);
+
+              meshTriangles.push([a,d,c]);
+
+          }
+
+      }
+
+  }
+
+  function loadImage(file){
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = ev => { img.src = ev.target.result; };
+    reader.onerror = () => { instructions.textContent = "Couldn't read that file — try another photo."; };
+    img.onload = () => {
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const scale = Math.min(1, MAX_DIM / Math.max(w, h));
+      W = Math.round(w * scale);
+      H = Math.round(h * scale);
+
+      srcCanvas = document.createElement('canvas');
+      srcCanvas.width = W; srcCanvas.height = H;
+      const sctx = srcCanvas.getContext('2d');
+      sctx.drawImage(img, 0, 0, W, H);
+
+      canvas.width = W; canvas.height = H;
+      guideSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      dropZone.style.display = 'none';
+      canvasWrap.style.display = 'block';
+      bgControl.style.display = 'flex';
+
+      // sensible default guide positions (flat to start — drag the ends to angle them)
+      topLeftY = topRightY = H * 0.30;
+      bottomLeftY = bottomRightY = H * 0.42;
+      offsetX = 0; offsetY = 0;
+
+      enterCalibrate();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ---------- background image (optional backdrop) ----------
+  bgAddBtn.addEventListener('click', () => bgFileInput.click());
+  bgRemoveBtn.addEventListener('click', () => {
+    bgImage = null;
+    bgPreview.style.display = 'none';
+    bgAddBtn.style.display = 'inline-block';
+    redrawCurrent();
+  });
+  bgFileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = ev => { img.src = ev.target.result; };
+    reader.onerror = () => { instructions.textContent = "Couldn't read that background image — try another."; };
+    img.onload = () => {
+      bgImage = img;
+      bgThumb.src = img.src;
+      bgPreview.style.display = 'flex';
+      bgAddBtn.style.display = 'none';
+      redrawCurrent();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // "cover" style fit: crop a source image so it fills a W×H box with no gaps
+  function computeCoverParams(imgW, imgH, dstW, dstH){
+    const srcRatio = imgW / imgH;
+    const dstRatio = dstW / dstH;
+    let sw, sh, sx, sy;
+    if (srcRatio > dstRatio){
+      sh = imgH;
+      sw = imgH * dstRatio;
+      sx = (imgW - sw) / 2;
+      sy = 0;
+    } else {
+      sw = imgW;
+      sh = imgW / dstRatio;
+      sx = 0;
+      sy = (imgH - sh) / 2;
+    }
+    return { sx, sy, sw, sh };
+  }
+
+  function drawBackground(){
+    if (!bgImage) return;
+    const p = computeCoverParams(bgImage.naturalWidth, bgImage.naturalHeight, W, H);
+    ctx.drawImage(bgImage, p.sx, p.sy, p.sw, p.sh, 0, 0, W, H);
+  }
+
+  function redrawCurrent(){
+    if (mode === 'warp') render();
+    else if (mode === 'calibrate') drawBase();
+  }
+
+  // ---------- calibration ----------
+  function enterCalibrate(){
+    mode = 'calibrate';
+    stage.classList.remove('warping');
+    stage.classList.add('calibrating');
+    guideSvg.style.display = 'block';
+    labelTop.style.display = 'block';
+    labelBottom.style.display = 'block';
+    toolbar.style.display = 'none';
+    stretchBadge.classList.remove('show');
+    primaryBtn.style.display = 'block';
+    primaryBtn.textContent = 'Start stretching →';
+    instructions.innerHTML = 'Drag either end of the <b style="color:var(--pink)">pink line</b> to trace where the head meets the neck, and the <b style="color:var(--yellow)">yellow line</b> to trace where the neck meets the shoulders. Tilt them to match the photo.';
+    drawGuides();
+    drawBase();
+  }
+
+  function drawBase(){
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    ctx.drawImage(srcCanvas, 0, 0);
+  }
+
+  function drawGuides(){
+    lineTop.setAttribute('x1', 0); lineTop.setAttribute('y1', topLeftY);
+    lineTop.setAttribute('x2', W); lineTop.setAttribute('y2', topRightY);
+    lineBottom.setAttribute('x1', 0); lineBottom.setAttribute('y1', bottomLeftY);
+    lineBottom.setAttribute('x2', W); lineBottom.setAttribute('y2', bottomRightY);
+
+    hTopL.setAttribute('cx', 0); hTopL.setAttribute('cy', topLeftY);
+    hTopR.setAttribute('cx', W); hTopR.setAttribute('cy', topRightY);
+    hBotL.setAttribute('cx', 0); hBotL.setAttribute('cy', bottomLeftY);
+    hBotR.setAttribute('cx', W); hBotR.setAttribute('cy', bottomRightY);
+
+    positionLabel(labelTop, topLeftY);
+    positionLabel(labelBottom, bottomLeftY);
+  }
+
+  function positionLabel(el, y){
+    el.style.left = '8px';
+    el.style.top = `calc(${(y / H * 100)}% - 18px)`;
+  }
+
+  function canvasPointFromClient(clientX, clientY){
+    const rect = canvas.getBoundingClientRect();
+    const fx = (clientX - rect.left) / rect.width;
+    const fy = (clientY - rect.top) / rect.height;
+    return {
+      x: Math.max(0, Math.min(W, fx * W)),
+      y: Math.max(0, Math.min(H, fy * H))
+    };
+  }
+
+  const MIN_GAP_FRAC = 0.02;
+
+  let draggingHandle = null;
+  [hTopL, hTopR, hBotL, hBotR].forEach(h => {
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      draggingHandle = h.dataset.h;
+    });
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (mode === 'calibrate' && draggingHandle){
+      const p = canvasPointFromClient(e.clientX, e.clientY);
+      const minGap = H * MIN_GAP_FRAC;
+      if (draggingHandle === 'topLeft'){
+        topLeftY = Math.max(0, Math.min(p.y, bottomLeftY - minGap));
+      } else if (draggingHandle === 'topRight'){
+        topRightY = Math.max(0, Math.min(p.y, bottomRightY - minGap));
+      } else if (draggingHandle === 'bottomLeft'){
+        bottomLeftY = Math.min(H, Math.max(p.y, topLeftY + minGap));
+      } else if (draggingHandle === 'bottomRight'){
+        bottomRightY = Math.min(H, Math.max(p.y, topRightY + minGap));
+      }
+      drawGuides();
+    } else if (mode === 'warp' && dragActive){
+      handleWarpDrag(e.clientX, e.clientY);
+    }
+  });
+  window.addEventListener('pointerup', () => {
+    draggingHandle = null;
+    dragActive = false;
+  });
+
+  primaryBtn.addEventListener('click', () => {
+    if (mode === 'calibrate') enterWarp();
+  });
+
+  // ---------- warp mode ----------
+  function enterWarp(){
+    mode = 'warp';
+    baseNeckHeight = ((bottomLeftY - topLeftY) + (bottomRightY - topRightY)) / 2;
+    stage.classList.remove('calibrating');
+    stage.classList.add('warping');
+    guideSvg.style.display = 'none';
+    labelTop.style.display = 'none';
+    labelBottom.style.display = 'none';
+    primaryBtn.style.display = 'none';
+    toolbar.style.display = 'flex';
+    stretchBadge.classList.add('show');
+    instructions.innerHTML = 'Drag the head — up stretches the neck, sideways bends it. Everything else, including the background, stays put.';
+    render();
+  }
+
+  let dragActive = false;
+  let dragStartX = 0, dragStartY = 0;
+  let dragBaseOffsetX = 0, dragBaseOffsetY = 0;
+
+  canvas.addEventListener('pointerdown', e => {
+    if (mode !== 'warp') return;
+    e.preventDefault();
+    dragActive = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragBaseOffsetX = offsetX;
+    dragBaseOffsetY = offsetY;
+  });
+
+  function handleWarpDrag(clientX, clientY){
+    const rect = canvas.getBoundingClientRect();
+    const scale = H / rect.height; // convert CSS px delta to canvas px
+    const dx = (clientX - dragStartX) * scale;
+    const dy = (clientY - dragStartY) * scale;
+
+    offsetX = dragBaseOffsetX + dx;
+    offsetY = dragBaseOffsetY + dy;
+
+    // clamp: keep at least a sliver of neck on the tighter side, and don't
+    // let the head fly off more than ~1.6x the canvas height
+    const minNeck = Math.max(6, baseNeckHeight * 0.12);
+    const tightestNeck = Math.min(bottomLeftY - topLeftY, bottomRightY - topRightY);
+    const maxUp = H * 1.6;
+    const maxDown = tightestNeck - minNeck;
+    offsetY = Math.max(-maxUp, Math.min(offsetY, maxDown));
+
+    const maxSide = W * 0.9;
+    offsetX = Math.max(-maxSide, Math.min(offsetX, maxSide));
+
+    render();
+  }
+
+  // ---------- render (column-based so tilted, non-rectangular
+  //            head/neck bounds are respected and nothing outside
+  //            them is ever touched) ----------
+  //
+  // The neck is warped with ONE continuous affine transform per column
+  // (a uniform vertical scale + a shear proportional to height) instead of
+  // chopping it into discrete horizontal steps. An affine transform maps a
+  // rectangle to a parallelogram exactly and smoothly — every source pixel
+  // lands at a precise, non-integer destination, so there's no stair-
+  // stepping, no banding, and nothing to look "pixelated". Columns still
+  // exist to follow the tilt of the head/shoulder lines, but with no
+  // stepping needed inside them we can afford to use fractional (non-
+  // floored) column edges plus a hairline overlap, which removes the
+  // seam gaps that integer rounding used to leave between columns.
+  function render(){
+    if (!srcCanvas) return;
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+
+    // narrow columns = smooth diagonal edge on the neck/head boundary;
+    // this is now cheap (one drawImage per region per column) so we can
+    // use plenty of them without a performance cost.
+    const COLS = Math.max(90, Math.min(320, Math.round(W / 4)));
+    // Each column gets its own affine transform (its own local top/bottom,
+    // its own shear), so two neighboring columns don't just differ by
+    // rounding — the further up the neck you go, the more their shear
+    // paths diverge from each other, since shear scales with both offsetX
+    // and height. A fixed hairline overlap only ever covered the rounding
+    // case; it can't cover a divergence that grows with drag distance. So
+    // the overlap here scales with how far the head has been dragged
+    // sideways (worst-case divergence between adjacent columns is roughly
+    // offsetX / COLS), on top of a small fixed amount for plain
+    // antialiasing seams.
+    const OVERLAP = 1.5 + Math.abs(offsetX) / COLS * 2.5;
+    // Separate, SMALL, constant overlap for bridging the head/neck seam
+    // (below). This must NOT scale with offsetX the way OVERLAP above
+    // does: the head is drawn as a rigid block (shift = offsetX at every
+    // row), while the neck right next to it is sheared (shift tapers from
+    // offsetX down to 0 toward the shoulders). The two agree exactly only
+    // at the seam itself. Dipping a little further into the neck with the
+    // rigid head copy is harmless when that dip is tiny — but if the dip
+    // grows with offsetX (as it did when this reused OVERLAP), the rigid
+    // patch reaches deeper into the neck exactly as the sheared neck is
+    // diverging fastest from "rigid" there, so the two versions of that
+    // strip disagree more and more, opening a visible gap as offsetX grows.
+    const SEAM_OVERLAP = 2;
+
+    for (let c = 0; c < COLS; c++){
+      const rawX0 = c * W / COLS;
+      const rawX1 = (c + 1) * W / COLS;
+      const x0 = c === 0 ? 0 : Math.max(0, rawX0 - OVERLAP);
+      const x1 = c === COLS - 1 ? W : Math.min(W, rawX1 + OVERLAP);
+      const cw = Math.max(0.5, x1 - x0);
+      const t = ((rawX0 + rawX1) / 2) / W; // 0 at left edge, 1 at right edge
+
+      const localTop = topLeftY + (topRightY - topLeftY) * t;
+      const localBottom = bottomLeftY + (bottomRightY - bottomLeftY) * t;
+      const localBaseHeight = Math.max(1, localBottom - localTop);
+      const localNewTop = localTop + offsetY;
+      const localDestHeight = Math.max(1, localBottom - localNewTop);
+
+      // 1) body below the neck — never scaled, never moved
+      ctx.drawImage(srcCanvas, x0, localBottom, cw, H - localBottom, x0, localBottom, cw, H - localBottom);
+
+      // 2) neck — a single affine transform: uniform vertical scale
+      //    (localDestHeight / localBaseHeight) anchored at localBottom,
+      //    plus a horizontal shear that grows linearly from 0 at the
+      //    shoulders to offsetX at the head. This reproduces exactly what
+      //    the old per-strip loop approximated, but as one smooth mapping.
+      const scaleY = localDestHeight / localBaseHeight;
+      const shearPerY = -offsetX / localBaseHeight;
+      const a = 1, b = 0, cMat = shearPerY, d = scaleY;
+      const e = offsetX * localBottom / localBaseHeight;
+      const f = localBottom * (1 - scaleY);
+
+      ctx.save();
+      ctx.setTransform(a, b, cMat, d, e, f);
+      ctx.drawImage(srcCanvas, x0, localTop, cw, localBaseHeight, x0, localTop, cw, localBaseHeight);
+      ctx.restore();
+
+      // 3) head — moves as a rigid block, bounded by this column's local top
+      const headDestY = localNewTop - localTop;
+      ctx.drawImage(srcCanvas, x0, 0, cw, localTop + SEAM_OVERLAP, x0 + offsetX, headDestY, cw, localTop + SEAM_OVERLAP);
+    }
+
+    const pct = Math.round((((bottomLeftY - (topLeftY + offsetY)) + (bottomRightY - (topRightY + offsetY))) / 2 / baseNeckHeight) * 100);
+    stretchBadge.textContent = pct + '%';
+  }
+
+  // ---------- toolbar ----------
+  btnReset.addEventListener('click', () => {
+    offsetX = 0; offsetY = 0;
+    render();
+  });
+  btnRecalibrate.addEventListener('click', () => {
+    offsetX = 0; offsetY = 0;
+    enterCalibrate();
+  });
+  btnNew.addEventListener('click', () => {
+    srcCanvas = null;
+    mode = 'empty';
+    canvasWrap.style.display = 'none';
+    dropZone.style.display = 'flex';
+    bgControl.style.display = 'none';
+    stage.classList.remove('calibrating','warping');
+    toolbar.style.display = 'none';
+    primaryBtn.style.display = 'none';
+    stretchBadge.classList.remove('show');
+    instructions.textContent = 'Choose a photo to begin.';
+    fileInput.value = '';
+  });
+  btnDownload.addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'stretched.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "Neck Stretcher",
+  "short_name": "NeckStretch",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "icons": [
+    {
+      "src": "https://neckstretcher.onrender.com/static/logo.png",
+      "sizes": "745x745",
+      "type": "image/png"
+    }
+  ]
+}
