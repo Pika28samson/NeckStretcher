@@ -249,6 +249,130 @@
   }
   .bg-remove-btn:active{ transform:scale(0.9); }
 
+  /* ---------- line sliders (mobile-friendly cut-line control) ---------- */
+  .line-sliders{
+    margin-top:12px;
+    display:none;
+    flex-direction:column;
+    gap:10px;
+    background:var(--panel-2);
+    border:1.5px solid var(--line);
+    border-radius:14px;
+    padding:12px 14px;
+  }
+  .line-sliders label{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:0.3px;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .line-sliders label.top-label{ color:var(--pink); }
+  .line-sliders label.bottom-label{ color:var(--yellow); }
+  .line-sliders input[type=range]{
+    flex:1;
+    -webkit-appearance:none;
+    appearance:none;
+    height:5px;
+    border-radius:999px;
+    background:var(--line);
+    outline:none;
+  }
+  .line-sliders label.top-label input[type=range]{ accent-color:var(--pink); }
+  .line-sliders label.bottom-label input[type=range]{ accent-color:var(--yellow); }
+  .line-sliders input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:20px; height:20px;
+    border-radius:50%;
+    background:currentColor;
+    border:3px solid var(--bg);
+    cursor:pointer;
+  }
+
+  /* ---------- canvas size / photo transform controls ---------- */
+  .canvas-controls{
+    margin-top:10px;
+    display:none;
+    flex-direction:column;
+    gap:10px;
+    background:var(--panel-2);
+    border:1.5px solid var(--line);
+    border-radius:14px;
+    padding:12px 14px;
+  }
+  .cc-title{
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:0.6px;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .cc-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .cc-toggle{
+    flex:1;
+    border:1.5px solid var(--line);
+    background:transparent;
+    color:var(--muted);
+    font-size:12px;
+    font-weight:700;
+    padding:9px 8px;
+    border-radius:11px;
+    cursor:pointer;
+  }
+  .cc-toggle.active{
+    border-color:var(--mint);
+    color:var(--mint);
+    border-style:solid;
+  }
+  .cc-row label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:11.5px;
+    color:var(--muted);
+    font-weight:700;
+  }
+  .cc-row input[type=range]{
+    flex:1;
+    accent-color:var(--mint);
+  }
+  .cc-dims{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex:1;
+  }
+  .cc-dims input[type=number]{
+    width:64px;
+    background:var(--panel);
+    border:1.5px solid var(--line);
+    color:var(--text);
+    border-radius:9px;
+    padding:7px 6px;
+    font-size:13px;
+    text-align:center;
+  }
+  .cc-dims span{ color:var(--muted); font-size:12px; }
+  .cc-apply{
+    border:none;
+    background:var(--mint);
+    color:var(--bg);
+    font-weight:800;
+    font-size:12px;
+    padding:8px 12px;
+    border-radius:10px;
+    cursor:pointer;
+  }
+  .cc-apply:active{ transform:scale(0.96); }
+
   /* ---------- instruction / controls ---------- */
   .instructions{
     margin-top:14px;
@@ -346,6 +470,29 @@
     </div>
   </div>
 
+  <div class="line-sliders" id="lineSliders">
+    <label class="top-label">Neck top<input type="range" id="sliderTop" min="0" max="1000" step="1" value="300"></label>
+    <label class="bottom-label">Neck base<input type="range" id="sliderBottom" min="0" max="1000" step="1" value="420"></label>
+  </div>
+
+  <div class="canvas-controls" id="canvasControls">
+    <div class="cc-title">Photo &amp; canvas</div>
+    <div class="cc-row">
+      <button class="cc-toggle active" id="modeAdjustBtn">✎ Adjust lines</button>
+      <button class="cc-toggle" id="modeMoveBtn">✥ Move / scale photo</button>
+    </div>
+    <div class="cc-row" id="scaleRow" style="display:none;">
+      <label>Zoom<input type="range" id="scaleSlider" min="30" max="300" value="100"></label>
+    </div>
+    <div class="cc-row">
+      <div class="cc-dims">
+        <span>W</span><input type="number" id="canvasWInput" min="40" max="4000">
+        <span>H</span><input type="number" id="canvasHInput" min="40" max="4000">
+      </div>
+      <button class="cc-apply" id="applyCanvasSize">Resize canvas</button>
+    </div>
+  </div>
+
   <div class="bg-control" id="bgControl">
     <button class="bg-btn" id="bgAddBtn">+ Add background image</button>
     <div class="bg-preview" id="bgPreview">
@@ -404,12 +551,31 @@
   const bgPreview       = document.getElementById('bgPreview');
   const bgThumb         = document.getElementById('bgThumb');
   const bgRemoveBtn     = document.getElementById('bgRemoveBtn');
+  const lineSliders     = document.getElementById('lineSliders');
+  const sliderTop       = document.getElementById('sliderTop');
+  const sliderBottom    = document.getElementById('sliderBottom');
+  const canvasControls  = document.getElementById('canvasControls');
+  const modeAdjustBtn   = document.getElementById('modeAdjustBtn');
+  const modeMoveBtn     = document.getElementById('modeMoveBtn');
+  const scaleRow        = document.getElementById('scaleRow');
+  const scaleSlider     = document.getElementById('scaleSlider');
+  const canvasWInput    = document.getElementById('canvasWInput');
+  const canvasHInput    = document.getElementById('canvasHInput');
+  const applyCanvasSize = document.getElementById('applyCanvasSize');
 
   const MAX_DIM = 1100; // working resolution cap for smooth dragging
 
-  let srcCanvas = null;   // pristine, untouched pixel source
+  let srcCanvas = null;   // composited canvas (image placed within the working canvas)
   let W = 0, H = 0;
   let mode = 'empty';       // empty | calibrate | warp
+  let photoMode = 'lines';  // lines | move  (only relevant during calibrate)
+
+  // raw uploaded photo + its placement (scale/pan) within the working canvas
+  let imgEl = null;
+  let imgNaturalW = 0, imgNaturalH = 0;
+  let baseFitScale = 1;     // scale that fit the raw photo into MAX_DIM at upload time
+  let zoomMult = 1;         // user zoom multiplier on top of baseFitScale
+  let imgOffsetX = 0, imgOffsetY = 0; // top-left placement of the photo in canvas px
 
   // optional backdrop shown behind the subject — handy when the uploaded
   // photo is a transparent-background PNG
@@ -562,32 +728,115 @@
 
   }
 
+  // sets the working canvas dimensions (the "output" size, independent of
+  // the raw photo's resolution) and (re)creates the composited canvas
+  function setupCanvasSize(newW, newH){
+    W = Math.max(40, Math.round(newW));
+    H = Math.max(40, Math.round(newH));
+    srcCanvas = document.createElement('canvas');
+    srcCanvas.width = W; srcCanvas.height = H;
+    canvas.width = W; canvas.height = H;
+    guideSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    canvasWInput.value = W;
+    canvasHInput.value = H;
+  }
+
+  // draws the raw photo onto srcCanvas at its current scale/pan, so the
+  // rest of the app (guides, warp render) can keep treating srcCanvas as
+  // "the source image" exactly like before
+  function rebuildPlacedCanvas(){
+    if (!imgEl || !srcCanvas) return;
+    const sctx = srcCanvas.getContext('2d');
+    sctx.clearRect(0, 0, W, H);
+    const scale = baseFitScale * zoomMult;
+    sctx.drawImage(
+      imgEl, 0, 0, imgNaturalW, imgNaturalH,
+      imgOffsetX, imgOffsetY, imgNaturalW * scale, imgNaturalH * scale
+    );
+  }
+
+  // ---------- photo mode toggle (adjust lines vs move/scale photo) ----------
+  modeAdjustBtn.addEventListener('click', () => {
+    photoMode = 'lines';
+    modeAdjustBtn.classList.add('active');
+    modeMoveBtn.classList.remove('active');
+    scaleRow.style.display = 'none';
+  });
+  modeMoveBtn.addEventListener('click', () => {
+    photoMode = 'move';
+    modeMoveBtn.classList.add('active');
+    modeAdjustBtn.classList.remove('active');
+    scaleRow.style.display = 'flex';
+  });
+
+  scaleSlider.addEventListener('input', () => {
+    zoomMult = scaleSlider.value / 100;
+    rebuildPlacedCanvas();
+    redrawCurrent();
+  });
+
+  // panning the photo (only active in calibrate + move mode)
+  let panActive = false;
+  let panStartX = 0, panStartY = 0, panBaseX = 0, panBaseY = 0;
+  canvasWrap.addEventListener('pointerdown', e => {
+    if (mode !== 'calibrate' || photoMode !== 'move') return;
+    e.preventDefault();
+    panActive = true;
+    panStartX = e.clientX; panStartY = e.clientY;
+    panBaseX = imgOffsetX; panBaseY = imgOffsetY;
+  });
+
+  // ---------- canvas resize ----------
+  applyCanvasSize.addEventListener('click', () => {
+    const newW = Math.min(4000, Math.max(40, parseInt(canvasWInput.value, 10) || W));
+    const newH = Math.min(4000, Math.max(40, parseInt(canvasHInput.value, 10) || H));
+    if (newW === W && newH === H) return;
+
+    const ry = newH / H;
+    const rx = newW / W;
+    topLeftY *= ry; topRightY *= ry;
+    bottomLeftY *= ry; bottomRightY *= ry;
+    imgOffsetX *= rx; imgOffsetY *= ry;
+
+    setupCanvasSize(newW, newH);
+    rebuildPlacedCanvas();
+    drawGuides();
+    updateSlidersFromState();
+    redrawCurrent();
+  });
+
   function loadImage(file){
     const img = new Image();
     const reader = new FileReader();
     reader.onload = ev => { img.src = ev.target.result; };
     reader.onerror = () => { instructions.textContent = "Couldn't read that file — try another photo."; };
     img.onload = () => {
-      let w = img.naturalWidth, h = img.naturalHeight;
-      const scale = Math.min(1, MAX_DIM / Math.max(w, h));
-      W = Math.round(w * scale);
-      H = Math.round(h * scale);
+      imgEl = img;
+      imgNaturalW = img.naturalWidth;
+      imgNaturalH = img.naturalHeight;
+      baseFitScale = Math.min(1, MAX_DIM / Math.max(imgNaturalW, imgNaturalH));
+      zoomMult = 1;
+      imgOffsetX = 0; imgOffsetY = 0;
 
-      srcCanvas = document.createElement('canvas');
-      srcCanvas.width = W; srcCanvas.height = H;
-      const sctx = srcCanvas.getContext('2d');
-      sctx.drawImage(img, 0, 0, W, H);
+      const w = Math.round(imgNaturalW * baseFitScale);
+      const h = Math.round(imgNaturalH * baseFitScale);
+      setupCanvasSize(w, h);
+      rebuildPlacedCanvas();
 
-      canvas.width = W; canvas.height = H;
-      guideSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       dropZone.style.display = 'none';
       canvasWrap.style.display = 'block';
       bgControl.style.display = 'flex';
+      canvasControls.style.display = 'flex';
 
       // sensible default guide positions (flat to start — drag the ends to angle them)
       topLeftY = topRightY = H * 0.30;
       bottomLeftY = bottomRightY = H * 0.42;
       offsetX = 0; offsetY = 0;
+
+      photoMode = 'lines';
+      modeAdjustBtn.classList.add('active');
+      modeMoveBtn.classList.remove('active');
+      scaleRow.style.display = 'none';
 
       enterCalibrate();
     };
@@ -661,7 +910,10 @@
     stretchBadge.classList.remove('show');
     primaryBtn.style.display = 'block';
     primaryBtn.textContent = 'Start stretching →';
-    instructions.innerHTML = 'Drag either end of the <b style="color:var(--pink)">pink line</b> to trace where the head meets the neck, and the <b style="color:var(--yellow)">yellow line</b> to trace where the neck meets the shoulders. Tilt them to match the photo.';
+    instructions.innerHTML = 'Drag either end of the <b style="color:var(--pink)">pink line</b> to trace where the head meets the neck, and the <b style="color:var(--yellow)">yellow line</b> to trace where the neck meets the shoulders — or use the sliders below. Switch to "Move / scale photo" to reposition or zoom the image.';
+    lineSliders.style.display = 'flex';
+    canvasControls.style.display = 'flex';
+    updateSlidersFromState();
     drawGuides();
     drawBase();
   }
@@ -704,6 +956,38 @@
 
   const MIN_GAP_FRAC = 0.02;
 
+  // ---------- line sliders (mobile-friendly alternative to dragging handles) ----------
+  function updateSlidersFromState(){
+    const topAvg = (topLeftY + topRightY) / 2;
+    const botAvg = (bottomLeftY + bottomRightY) / 2;
+    sliderTop.value = Math.round(clamp(topAvg / H, 0, 1) * 1000);
+    sliderBottom.value = Math.round(clamp(botAvg / H, 0, 1) * 1000);
+  }
+
+  sliderTop.addEventListener('input', () => {
+    const minGap = H * MIN_GAP_FRAC;
+    const targetAvg = (sliderTop.value / 1000) * H;
+    const delta = targetAvg - (topLeftY + topRightY) / 2;
+    let nL = topLeftY + delta, nR = topRightY + delta;
+    nL = Math.min(nL, bottomLeftY - minGap);
+    nR = Math.min(nR, bottomRightY - minGap);
+    nL = Math.max(0, nL); nR = Math.max(0, nR);
+    topLeftY = nL; topRightY = nR;
+    drawGuides();
+  });
+
+  sliderBottom.addEventListener('input', () => {
+    const minGap = H * MIN_GAP_FRAC;
+    const targetAvg = (sliderBottom.value / 1000) * H;
+    const delta = targetAvg - (bottomLeftY + bottomRightY) / 2;
+    let nL = bottomLeftY + delta, nR = bottomRightY + delta;
+    nL = Math.max(nL, topLeftY + minGap);
+    nR = Math.max(nR, topRightY + minGap);
+    nL = Math.min(H, nL); nR = Math.min(H, nR);
+    bottomLeftY = nL; bottomRightY = nR;
+    drawGuides();
+  });
+
   let draggingHandle = null;
   [hTopL, hTopR, hBotL, hBotR].forEach(h => {
     h.addEventListener('pointerdown', e => {
@@ -726,6 +1010,14 @@
         bottomRightY = Math.min(H, Math.max(p.y, topRightY + minGap));
       }
       drawGuides();
+      updateSlidersFromState();
+    } else if (mode === 'calibrate' && photoMode === 'move' && panActive){
+      const rect = canvas.getBoundingClientRect();
+      const scale = H / rect.height;
+      imgOffsetX = panBaseX + (e.clientX - panStartX) * scale;
+      imgOffsetY = panBaseY + (e.clientY - panStartY) * scale;
+      rebuildPlacedCanvas();
+      drawBase();
     } else if (mode === 'warp' && dragActive){
       handleWarpDrag(e.clientX, e.clientY);
     }
@@ -733,6 +1025,7 @@
   window.addEventListener('pointerup', () => {
     draggingHandle = null;
     dragActive = false;
+    panActive = false;
   });
 
   primaryBtn.addEventListener('click', () => {
@@ -749,6 +1042,8 @@
     labelTop.style.display = 'none';
     labelBottom.style.display = 'none';
     primaryBtn.style.display = 'none';
+    lineSliders.style.display = 'none';
+    canvasControls.style.display = 'none';
     toolbar.style.display = 'flex';
     stretchBadge.classList.add('show');
     instructions.innerHTML = 'Drag the head — up stretches the neck, sideways bends it. Everything else, including the background, stays put.';
@@ -892,10 +1187,19 @@
   });
   btnNew.addEventListener('click', () => {
     srcCanvas = null;
+    imgEl = null;
     mode = 'empty';
+    photoMode = 'lines';
+    zoomMult = 1;
+    imgOffsetX = 0; imgOffsetY = 0;
     canvasWrap.style.display = 'none';
     dropZone.style.display = 'flex';
     bgControl.style.display = 'none';
+    lineSliders.style.display = 'none';
+    canvasControls.style.display = 'none';
+    scaleRow.style.display = 'none';
+    modeAdjustBtn.classList.add('active');
+    modeMoveBtn.classList.remove('active');
     stage.classList.remove('calibrating','warping');
     toolbar.style.display = 'none';
     primaryBtn.style.display = 'none';
